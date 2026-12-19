@@ -87,7 +87,37 @@ const app=document.querySelector('#app'), reduced=matchMedia('(prefers-reduced-m
 const test=new URLSearchParams(location.search).has('test');
 let profile={medals:[],challengeMedals:[],alone:0,withHelp:0,hints:0}, page='map', index=0, turn=0, state, muted=false;
 try {if(!test) profile={...profile,...JSON.parse(localStorage.getItem('dean-animal-league-v2')||'{}')};} catch {}
-function save(){try{if(!test)localStorage.setItem('dean-animal-league-v2',JSON.stringify(profile));}catch{}}
+function save(){try{if(!test){localStorage.setItem('dean-animal-league-v2',JSON.stringify(profile));window.deanFamily?.changed?.()}}catch{}}
+function ensureReport(){
+ profile.report??={worlds:Array.from({length:8},()=>({alone:0,withHelp:0,hints:0,misses:0})),skills:{},recent:[]}
+ if(!Array.isArray(profile.report.worlds)||profile.report.worlds.length!==8)profile.report.worlds=Array.from({length:8},(_,i)=>profile.report.worlds?.[i]||{alone:0,withHelp:0,hints:0,misses:0})
+ profile.report.skills??={}
+ profile.report.recent??=[]
+}
+function skillLabel(){
+ if(!state)return 'כללי'
+ if(state.kind==='game')return ['סדר מספרים','דפוס גלישה','בעיטות לשער','השוואת כמויות','רצף תנועות','חלוקה שווה','זיכרון צורות','בניית מילים'][index]
+ return ({count:'ספירה',move:'הזזה וספירה',quiz:'כמה יש',fraction:'שברים',story:'בעיות מילוליות',number:'חשבון',recognize:index===7?'זיהוי אותיות':'זיהוי צורות'})[state.kind]||'תרגול'
+}
+function bumpSkill(field){
+ ensureReport()
+ const key=skillLabel()
+ profile.report.skills[key]??={alone:0,withHelp:0,hints:0,misses:0}
+ profile.report.skills[key][field]++
+}
+function noteHint(){
+ ensureReport();profile.hints++;profile.report.worlds[index].hints++;bumpSkill('hints');save()
+}
+function noteMiss(detail){
+ ensureReport();profile.report.worlds[index].misses++;bumpSkill('misses')
+ profile.report.recent.unshift({t:Date.now(),world:index,skill:skillLabel(),detail:String(detail||'').replace(/[֑-ׇ]/g,'').slice(0,42)})
+ profile.report.recent=profile.report.recent.slice(0,16);save()
+}
+function noteWin(help){
+ ensureReport()
+ const field=help?'withHelp':'alone'
+ profile.report.worlds[index][field]++;bumpSkill(field)
+}
 function spokenText(text){
  if(/^אֵיפֹה הָאוֹת/.test(text))return text;
  const simplified = {
@@ -102,14 +132,19 @@ function spokenText(text){
  if(simplified[text])return simplified[text];
  return text.normalize('NFD').replace(/[\u0591-\u05BD\u05BF-\u05C2\u05C4-\u05C5\u05C7]/g,'');
 }
-const clips = {"בּוֹא נִסְפֹּר יַחַד!": "voice/93f1369f425a82.mp3", "לְחַץ עַל אֶחָד בְּכָל פַּעַם.": "voice/af40e18aae8370.mp3", "אֶחָד": "voice/cddbafbbaa0d1b.mp3", "כַּמָּה יֵשׁ כָּאן?": "voice/2e9f120c253218.mp3", "עוֹד נִסָּיוֹן. סְפֹר לְאַט.": "voice/8b039f10f8f573.mp3", "נָכוֹן! שְׁנַיִם.": "voice/aa5d6c4a5d6dfc.mp3", "מְעֻלֶּה, דִּין!": "voice/8ef86c7c6c8aa4.mp3", "שְׁנַיִם": "voice/d84c815f5737ae.mp3", "נָכוֹן! שְׁלוֹשָׁה.": "voice/097a7b8809c0ad.mp3", "גַּלְגֵּל עוֹד אֶחָד.": "voice/c816cf72344ee8.mp3", "כַּמָּה נִשְׁאֲרוּ?": "voice/489e32d01d2e20.mp3", "גַּלְגֵּל שְׁנֵי סְקֵייטְבּוֹרְדִים.": "voice/270aec0f096c57.mp3", "סְפֹר אֶת הַפְּרִיטִים בַּשּׁוּרָה, אֶחָד אֶחָד.": "voice/12396a8428e355.mp3", "נָכוֹן! חֲמִשָּׁה.": "voice/eeab691cd5a1da.mp3", "איזה מספר בא אחרי חמש?": "voice/696f4dc4c30938.mp3", "סְפֹר בקול. אפשר להיעזר באצבעות.": "voice/6161bb991faac2.mp3", "נָכוֹן! שִׁשָּׁה.": "voice/c63884e77ac2aa.mp3", "איזה מספר חסר?": "voice/3bdf35e856ab2b.mp3", "נָכוֹן! שְׁמוֹנָה.": "voice/b1f4585d8a1b17.mp3", "איזה מספר הוא הגדול ביותר?": "voice/c12ec969ba941b.mp3", "נָכוֹן! תִּשְׁעָה.": "voice/4ebe0ee490735a.mp3", "איזה מספר הוא הקטן ביותר?": "voice/fa2638c42d1224.mp3", "איזה מספר בא לפני שמונה?": "voice/ae23feb76f16af.mp3", "נָכוֹן! שִׁבְעָה.": "voice/94556dd3b1e5f3.mp3", "שְׁלַח שְׁנֵי גַּלְשָׁנִים.": "voice/0feacc632965d3.mp3", "שְׁלַח עוֹד אֶחָד.": "voice/834bed2314208e.mp3", "שְׁלוֹשָׁה": "voice/f3b3c4046b3bdf.mp3", "אַרְבָּעָה": "voice/8d48f3618f533a.mp3", "נָכוֹן! אַרְבָּעָה.": "voice/496a3614fd290d.mp3", "ארבעה גלשנים ועוד ארבעה. כמה יש?": "voice/047ea6fa2091d6.mp3", "שמונה גולשים. שלושה יצאו. כמה נשארו?": "voice/d91c2f69998967.mp3", "שישה גלשנים ועוד שלושה. כמה יש?": "voice/1dfcc5d3d2dcdb.mp3", "איזה מספר בא אחרי תשע?": "voice/b8078d11038847.mp3", "נָכוֹן! עֲשָׂרָה.": "voice/a347e8b823e25f.mp3", "בְּעַט שְׁנֵי כַּדּוּרִים.": "voice/2933c7b50a3363.mp3", "בְּעַט עוֹד אֶחָד.": "voice/c1a64352b2f856.mp3", "בְּעַט שְׁלוֹשָׁה כַּדּוּרִים.": "voice/0c3370485352b9.mp3", "חמישה כדורים ועוד שניים. כמה יש?": "voice/9c85faad95b610.mp3", "שבעה כדורים. שלושה בשער. כמה נשארו בחוץ?": "voice/229228b147ccc9.mp3", "היו חמישה כדורים. כמה צריך להוסיף כדי להגיע לשמונה?": "voice/296ebce26ee3a7.mp3", "ארבעה שחקנים בכל קבוצה. כמה שחקנים בשתי קבוצות?": "voice/13eb179a1f1e54.mp3", "לשוער היו כמה כדורים. הוא נתן שניים ונשארו לו ארבעה. כמה היו בהתחלה?": "voice/8e2e900488eca0.mp3", "קְלַע שְׁנֵי כַּדּוּרִים.": "voice/0a9eef5ee2495d.mp3", "קְלַע עוֹד אֶחָד.": "voice/fb4d6c51419f96.mp3", "חֲמִשָּׁה": "voice/c3cd4e9e01c6cb.mp3", "קְלַע שְׁלוֹשָׁה כַּדּוּרִים.": "voice/a0371c5118f6d5.mp3", "שישה כדורים ועוד ארבעה. כמה יש?": "voice/9d88ecfb83666d.mp3", "עשרה כדורים. ארבעה בסל. כמה נשארו בחוץ?": "voice/5aa5cc4d2ea9b4.mp3", "קלעת שלושה סלים. כמה עוד צריך עד שמונה?": "voice/f81366b67e61c1.mp3", "שלוש קבוצות עם שלושה כדורים בכל קבוצה. כמה כדורים?": "voice/c2b68a570bf9cf.mp3", "אחרי שלוש קליעות נשארו חמישה כדורים. עם כמה כדורים התחלת?": "voice/18692165e63050.mp3", "הַכְנֵס שְׁנֵי רַקְדָנִים.": "voice/9f41ff9853cffa.mp3", "הַכְנֵס עוֹד אֶחָד.": "voice/6bc18ec73c4318.mp3", "הַכְנֵס שְׁלוֹשָׁה רַקְדָנִים.": "voice/35d9b0c65df48d.mp3", "איזה מספר חסר ברצף?": "voice/1e04038d08b003.mp3", "חמישה ילדים בכל שורה. כמה ילדים בשתי שורות?": "voice/b6b67e096758e4.mp3", "תשעה רקדנים. שניים יצאו. כמה נשארו?": "voice/b8605f6e4e69a3.mp3", "יש שישה רקדנים. כמה חסרים כדי שיהיו עשרה?": "voice/537750d52b94b0.mp3", "שלושה רקדנים יצאו ונשארו שישה. כמה היו בהתחלה?": "voice/df83b366cc29bc.mp3", "בחר חצי מהעוגה.": "voice/f2b369fe2ad278.mp3", "חצי הוא חלק אחד מתוך שני חלקים שווים.": "voice/784357a1c57ebe.mp3", "נסה שוב. בחר כמה חתיכות שצריך.": "voice/6a70bd0de598aa.mp3", "נָכוֹן!": "voice/205f81a070f125.mp3", "בחר רבע מהעוגה.": "voice/bf8eef46c34633.mp3", "רבע הוא חלק אחד מתוך ארבעה חלקים שווים.": "voice/5ed6f756ce0172.mp3", "בחר שני רבעים מהעוגה.": "voice/c45e993536fce5.mp3", "סמן שתי חתיכות מתוך ארבע.": "voice/29510f2ee71098.mp3", "תום נתן שני מאפינס. נשארו לו שניים. כמה היו לו בהתחלה?": "voice/28019892c5c9fd.mp3", "ספור את שתי הקבוצות יחד.": "voice/e6763a0f1c4229.mp3", "תום נתן שני מאפינס. נשארו לו שלושה. כמה היו לו בהתחלה?": "voice/f7e59f71d9920c.mp3", "בחר חצי מהעוגה שמחולקת לארבע חתיכות.": "voice/c76131bf38a379.mp3", "בחר שלושה רבעים מהעוגה.": "voice/8ee47dd2091b3e.mp3", "סמן שלוש חתיכות מתוך ארבע.": "voice/09afd97955a8e1.mp3", "כמה רבעים יש בעוגה שלמה?": "voice/728fa7160f8bf1.mp3", "תום נתן שלושה מאפינס ונשארו לו ארבעה. כמה היו לו בהתחלה?": "voice/adba9e741de614.mp3", "חלק שישה מאפינס שווה בשווה בין שני חברים. כמה מקבל כל חבר?": "voice/e7c819df17a869.mp3", "איפה המשולש?": "voice/c41b94699f3a6d.mp3", "חפש את הצורה או האות ששמעת. אפשר לשמוע שוב.": "voice/e778b8f90abbee.mp3", "איפה הריבוע?": "voice/9de023d18c19e7.mp3", "איפה העיגול?": "voice/c25f6c5954c769.mp3", "איזו צורה היא מלבן?": "voice/bbc7c9cbbb9db2.mp3", "באיזו צורה יש שש צלעות?": "voice/29295de69626b4.mp3", "לאיזו צורה יש שלוש פינות?": "voice/f2a8d84920aaf5.mp3", "באיזו צורה יש חמש צלעות?": "voice/f7d1d002c52979.mp3", "לאיזו צורה יש ארבע צלעות שוות?": "voice/2cc37311812428.mp3", "איזו צורה עדיין ריבוע, גם כשהיא מסובבת?": "voice/a2f92f6e84772f.mp3", "לאיזו צורה אין פינות?": "voice/99845da71f5835.mp3", "אֵיפֹה הָאוֹת אָלֶף?": "voice/fe067de0ebfd45.mp3", "אֵיפֹה הָאוֹת בֵּית?": "voice/fa3e6935e58432.mp3", "אֵיפֹה הָאוֹת דָּלֶת?": "voice/4772a2e00a81c6.mp3", "אֵיפֹה הָאוֹת מֵם?": "voice/4771a47fa7ca20.mp3", "באיזו אות מתחילה המילה גלשן?": "voice/7af932ad6c4165.mp3", "באיזו אות מתחילה המילה כדור?": "voice/5403110911b334.mp3", "באיזו אות מתחילה המילה שמש?": "voice/443a5d42205718.mp3", "באיזו אות מסתיימת המילה גלשן?": "voice/617aa14934b58b.mp3", "באיזו אות מסתיימת המילה ים?": "voice/d838b874c21295.mp3", "אֵיפֹה הָאוֹת רֵישׁ?": "voice/0c5874c1248d35.mp3"};
+const clips = {"בּוֹא נִסְפֹּר יַחַד!": "voice/93f1369f425a82.mp3", "לְחַץ עַל אֶחָד בְּכָל פַּעַם.": "voice/af40e18aae8370.mp3", "אֶחָד": "voice/cddbafbbaa0d1b.mp3", "כַּמָּה יֵשׁ כָּאן?": "voice/2e9f120c253218.mp3", "עוֹד נִסָּיוֹן. סְפֹר לְאַט.": "voice/8b039f10f8f573.mp3", "נָכוֹן! שְׁנַיִם.": "voice/aa5d6c4a5d6dfc.mp3", "מְעֻלֶּה, דִּין!": "voice/8ef86c7c6c8aa4.mp3", "שְׁנַיִם": "voice/d84c815f5737ae.mp3", "נָכוֹן! שְׁלוֹשָׁה.": "voice/205f81a070f125.mp3", "גַּלְגֵּל עוֹד אֶחָד.": "voice/c816cf72344ee8.mp3", "כַּמָּה נִשְׁאֲרוּ?": "voice/489e32d01d2e20.mp3", "גַּלְגֵּל שְׁנֵי סְקֵייטְבּוֹרְדִים.": "voice/270aec0f096c57.mp3", "סְפֹר אֶת הַפְּרִיטִים בַּשּׁוּרָה, אֶחָד אֶחָד.": "voice/12396a8428e355.mp3", "נָכוֹן! חֲמִשָּׁה.": "voice/eeab691cd5a1da.mp3", "איזה מספר בא אחרי חמש?": "voice/696f4dc4c30938.mp3", "סְפֹר בקול. אפשר להיעזר באצבעות.": "voice/6161bb991faac2.mp3", "נָכוֹן! שִׁשָּׁה.": "voice/c63884e77ac2aa.mp3", "איזה מספר חסר?": "voice/3bdf35e856ab2b.mp3", "נָכוֹן! שְׁמוֹנָה.": "voice/b1f4585d8a1b17.mp3", "איזה מספר הוא הגדול ביותר?": "voice/c12ec969ba941b.mp3", "נָכוֹן! תִּשְׁעָה.": "voice/4ebe0ee490735a.mp3", "איזה מספר הוא הקטן ביותר?": "voice/fa2638c42d1224.mp3", "איזה מספר בא לפני שמונה?": "voice/ae23feb76f16af.mp3", "נָכוֹן! שִׁבְעָה.": "voice/94556dd3b1e5f3.mp3", "שְׁלַח שְׁנֵי גַּלְשָׁנִים.": "voice/0feacc632965d3.mp3", "שְׁלַח עוֹד אֶחָד.": "voice/834bed2314208e.mp3", "שְׁלוֹשָׁה": "voice/f3b3c4046b3bdf.mp3", "אַרְבָּעָה": "voice/8d48f3618f533a.mp3", "נָכוֹן! אַרְבָּעָה.": "voice/496a3614fd290d.mp3", "ארבעה גלשנים ועוד ארבעה. כמה יש?": "voice/047ea6fa2091d6.mp3", "שמונה גולשים. שלושה יצאו. כמה נשארו?": "voice/d91c2f69998967.mp3", "שישה גלשנים ועוד שלושה. כמה יש?": "voice/1dfcc5d3d2dcdb.mp3", "איזה מספר בא אחרי תשע?": "voice/b8078d11038847.mp3", "נָכוֹן! עֲשָׂרָה.": "voice/a347e8b823e25f.mp3", "בְּעַט שְׁנֵי כַּדּוּרִים.": "voice/2933c7b50a3363.mp3", "בְּעַט עוֹד אֶחָד.": "voice/c1a64352b2f856.mp3", "בְּעַט שְׁלוֹשָׁה כַּדּוּרִים.": "voice/0c3370485352b9.mp3", "חמישה כדורים ועוד שניים. כמה יש?": "voice/9c85faad95b610.mp3", "שבעה כדורים. שלושה בשער. כמה נשארו בחוץ?": "voice/229228b147ccc9.mp3", "היו חמישה כדורים. כמה צריך להוסיף כדי להגיע לשמונה?": "voice/296ebce26ee3a7.mp3", "ארבעה שחקנים בכל קבוצה. כמה שחקנים בשתי קבוצות?": "voice/13eb179a1f1e54.mp3", "לשוער היו כמה כדורים. הוא נתן שניים ונשארו לו ארבעה. כמה היו בהתחלה?": "voice/8e2e900488eca0.mp3", "קְלַע שְׁנֵי כַּדּוּרִים.": "voice/0a9eef5ee2495d.mp3", "קְלַע עוֹד אֶחָד.": "voice/fb4d6c51419f96.mp3", "חֲמִשָּׁה": "voice/c3cd4e9e01c6cb.mp3", "קְלַע שְׁלוֹשָׁה כַּדּוּרִים.": "voice/a0371c5118f6d5.mp3", "שישה כדורים ועוד ארבעה. כמה יש?": "voice/9d88ecfb83666d.mp3", "עשרה כדורים. ארבעה בסל. כמה נשארו בחוץ?": "voice/5aa5cc4d2ea9b4.mp3", "קלעת שלושה סלים. כמה עוד צריך עד שמונה?": "voice/f81366b67e61c1.mp3", "שלוש קבוצות עם שלושה כדורים בכל קבוצה. כמה כדורים?": "voice/c2b68a570bf9cf.mp3", "אחרי שלוש קליעות נשארו חמישה כדורים. עם כמה כדורים התחלת?": "voice/18692165e63050.mp3", "הַכְנֵס שְׁנֵי רַקְדָנִים.": "voice/9f41ff9853cffa.mp3", "הַכְנֵס עוֹד אֶחָד.": "voice/6bc18ec73c4318.mp3", "הַכְנֵס שְׁלוֹשָׁה רַקְדָנִים.": "voice/35d9b0c65df48d.mp3", "איזה מספר חסר ברצף?": "voice/1e04038d08b003.mp3", "חמישה ילדים בכל שורה. כמה ילדים בשתי שורות?": "voice/b6b67e096758e4.mp3", "תשעה רקדנים. שניים יצאו. כמה נשארו?": "voice/b8605f6e4e69a3.mp3", "יש שישה רקדנים. כמה חסרים כדי שיהיו עשרה?": "voice/537750d52b94b0.mp3", "שלושה רקדנים יצאו ונשארו שישה. כמה היו בהתחלה?": "voice/df83b366cc29bc.mp3", "בחר חצי מהעוגה.": "voice/f2b369fe2ad278.mp3", "חצי הוא חלק אחד מתוך שני חלקים שווים.": "voice/784357a1c57ebe.mp3", "נסה שוב. בחר כמה חתיכות שצריך.": "voice/6a70bd0de598aa.mp3", "נָכוֹן!": "voice/205f81a070f125.mp3", "בחר רבע מהעוגה.": "voice/bf8eef46c34633.mp3", "רבע הוא חלק אחד מתוך ארבעה חלקים שווים.": "voice/5ed6f756ce0172.mp3", "בחר שני רבעים מהעוגה.": "voice/c45e993536fce5.mp3", "סמן שתי חתיכות מתוך ארבע.": "voice/29510f2ee71098.mp3", "תום נתן שני מאפינס. נשארו לו שניים. כמה היו לו בהתחלה?": "voice/28019892c5c9fd.mp3", "ספור את שתי הקבוצות יחד.": "voice/e6763a0f1c4229.mp3", "תום נתן שני מאפינס. נשארו לו שלושה. כמה היו לו בהתחלה?": "voice/f7e59f71d9920c.mp3", "בחר חצי מהעוגה שמחולקת לארבע חתיכות.": "voice/c76131bf38a379.mp3", "בחר שלושה רבעים מהעוגה.": "voice/8ee47dd2091b3e.mp3", "סמן שלוש חתיכות מתוך ארבע.": "voice/mazal/dean_h08.mp3", "כמה רבעים יש בעוגה שלמה?": "voice/728fa7160f8bf1.mp3", "תום נתן שלושה מאפינס ונשארו לו ארבעה. כמה היו לו בהתחלה?": "voice/adba9e741de614.mp3", "חלק שישה מאפינס שווה בשווה בין שני חברים. כמה מקבל כל חבר?": "voice/e7c819df17a869.mp3", "איפה המשולש?": "voice/c41b94699f3a6d.mp3", "חפש את הצורה או האות ששמעת. אפשר לשמוע שוב.": "voice/e778b8f90abbee.mp3", "איפה הריבוע?": "voice/9de023d18c19e7.mp3", "איפה העיגול?": "voice/c25f6c5954c769.mp3", "איזו צורה היא מלבן?": "voice/bbc7c9cbbb9db2.mp3", "באיזו צורה יש שש צלעות?": "voice/29295de69626b4.mp3", "לאיזו צורה יש שלוש פינות?": "voice/f2a8d84920aaf5.mp3", "באיזו צורה יש חמש צלעות?": "voice/f7d1d002c52979.mp3", "לאיזו צורה יש ארבע צלעות שוות?": "voice/2cc37311812428.mp3", "איזו צורה עדיין ריבוע, גם כשהיא מסובבת?": "voice/a2f92f6e84772f.mp3", "לאיזו צורה אין פינות?": "voice/99845da71f5835.mp3", "אֵיפֹה הָאוֹת אָלֶף?": "voice/fe067de0ebfd45.mp3", "אֵיפֹה הָאוֹת בֵּית?": "voice/fa3e6935e58432.mp3", "אֵיפֹה הָאוֹת דָּלֶת?": "voice/4772a2e00a81c6.mp3", "אֵיפֹה הָאוֹת מֵם?": "voice/4771a47fa7ca20.mp3", "באיזו אות מתחילה המילה גלשן?": "voice/7af932ad6c4165.mp3", "באיזו אות מתחילה המילה כדור?": "voice/5403110911b334.mp3", "באיזו אות מתחילה המילה שמש?": "voice/443a5d42205718.mp3", "באיזו אות מסתיימת המילה גלשן?": "voice/617aa14934b58b.mp3", "באיזו אות מסתיימת המילה ים?": "voice/d838b874c21295.mp3", "אֵיפֹה הָאוֹת רֵישׁ?": "voice/0c5874c1248d35.mp3"};
 let player;
+function clipFor(text){
+ if(typeof mazalClip==='function')return mazalClip(text);
+ return clips[text]||'';
+}
 function recorded(text, explicit=false){
- if(muted||!clips[text]||typeof Audio==='undefined')return;
+ const src=clipFor(text);
+ if(muted||!src||typeof Audio==='undefined')return;
  player??=new Audio();
  player.onended=null;player.pause();
- player.src=clips[text];
- player.playbackRate=clips[text].startsWith('blob:')?1:.93;
+ player.src=src;
+ player.playbackRate=1;
  player.play().catch(()=>{
   if(!explicit)return;
   const note=app.querySelector('.note');
@@ -118,7 +153,7 @@ function recorded(text, explicit=false){
 }
 
 const current=()=>worlds[index];
-</script><script src="league.js"></script><script src="words.js"></script><script src="games.js"></script><script>
+</script><script src="mazal-map.js"></script><script src="mazal.js"></script><script src="league.js"></script><script src="words.js"></script><script src="games.js"></script><script>
 function command(){
  if(state.kind==="game"&&!state.correct)return state.title;
  if(state.correct)return 'מְעֻלֶּה, דִּין!';
@@ -146,7 +181,7 @@ function playScreen(){
  }).join('');
  const goal=state.kind==='move'?`<div class="goal"><b>${w.goal}</b><div class="slots">${Array.from({length:state.target},(_,i)=>`<span data-slot="${i}" class="slot ${i<state.items.size?'full':''}">${i<state.items.size?art:''}</span>`).join('')}</div></div>`:'';
  const choices=state.kind==="fraction"?"":`<div class="answer ${state.kind==='number'&&!state.illustration?'towers':''}">${state.choices.map(n=>`<button class="${state.kind==='recognize'?'tile-answer':''}" data-act="answer" data-value="${n}" ${state.correct||state.wrong===n?'disabled':''}>${!state.illustration&&state.kind==='number'?'<span class="stack">'+('<i></i>'.repeat(n))+'</span>':''}${n}</button>`).join('')}</div>`;const compare=state.kind==='number'&&!state.illustration;const stage=state.kind==="game"?gameStage():state.kind==='fraction'?fractionStage():state.kind==='story'?storyStage():state.kind==='recognize'?recognitionStage():state.kind==='number'?compare?choices:visual():`<div class="objects">${pieces}</div>${goal}`;
- return `<section class="play ${state.help||state.wrong!==null?'guided':''}"><div class="bar"><span>${w.name} · רָמָה ${(state.lap??(rank(index)-1))+1}</span><div class="beats" aria-label="שלב ${turn+1} מתוך ${w.steps.length}">${w.steps.map((_,i)=>`<i class="${i<turn||i===turn&&state.correct?'past':i===turn?'now':''}"></i>`).join('')}</div>${clips[command()]&&!state.correct?'<button data-act="speak" aria-label="השמע את ההוראה">'+speaker+'</button>':'<span style="width:54px"></span>'}</div><h1>${state.correct?command():index===7&&state.kind==='game'?'לְחַץ עַל הָאוֹתִיּוֹת לְפִי הַסֵּדֶר.':state.question?(prompts[index][index===7?state.sourceTurn:state.sourceTurn-(10-prompts[index].length)]||command()):state.kind==='move'&&!state.ready&&state.target===1?'גַּלְגֵּל סְקֵייטְבּוֹרְד אֶחָד.':command()}</h1><div class="arena" style="--court:${w.court}"><div class="field world${index}">${stage}</div>${avatar(w)}</div><div class="controls"><div class="note" role="status">${state.note||(!state.ready&&state.kind==='count'?'לְחַץ עַל אֶחָד בְּכָל פַּעַם.':'')}</div>${state.correct?`<button class="gold" data-act="continue">${turn===w.steps.length-1?'לַמֶּדַלְיָה':'לַמְּשִׂימָה הַבָּאָה'}</button>`:`${state.kind==='fraction'?`<button class="gold" data-act="check-fraction">בְּדִיקָה</button>`:state.ready&&!compare&&state.kind!=='recognize'&&!(index===5&&state.sourceTurn===9&&state.items.size<6)?`${choices}`:''}<button class="hint" data-act="hint">רֶמֶז</button>`}</div></section>`;
+ return `<section class="play ${state.help||state.wrong!==null?'guided':''}"><div class="bar"><span>${w.name} · רָמָה ${(state.lap??(rank(index)-1))+1}</span><div class="beats" aria-label="שלב ${turn+1} מתוך ${w.steps.length}">${w.steps.map((_,i)=>`<i class="${i<turn||i===turn&&state.correct?'past':i===turn?'now':''}"></i>`).join('')}</div>${(typeof hasClip==='function'?hasClip(command()):clips[command()])&&!state.correct?'<button data-act="speak" aria-label="השמע את ההוראה">'+speaker+'</button>':'<span style="width:54px"></span>'}</div><h1>${state.correct?command():index===7&&state.kind==='game'?'לְחַץ עַל הָאוֹתִיּוֹת לְפִי הַסֵּדֶר.':state.question?(prompts[index][index===7?state.sourceTurn:state.sourceTurn-(10-prompts[index].length)]||command()):state.kind==='move'&&!state.ready&&state.target===1?'גַּלְגֵּל סְקֵייטְבּוֹרְד אֶחָד.':command()}</h1><div class="arena" style="--court:${w.court}"><div class="field world${index}">${stage}</div>${avatar(w)}</div><div class="controls"><div class="note" role="status">${state.note||(!state.ready&&state.kind==='count'?'לְחַץ עַל אֶחָד בְּכָל פַּעַם.':'')}</div>${state.correct?`<button class="gold" data-act="continue">${turn===w.steps.length-1?'לַמֶּדַלְיָה':'לַמְּשִׂימָה הַבָּאָה'}</button>`:`${state.kind==='fraction'?`<button class="gold" data-act="check-fraction">בְּדִיקָה</button>`:state.ready&&!compare&&state.kind!=='recognize'&&!(index===5&&state.sourceTurn===9&&state.items.size<6)?`${choices}`:''}<button class="hint" data-act="hint">רֶמֶז</button>`}</div></section>`;
 }
 function recognitionStage(){
  return `<div class="answer">${state.choices.map(value=>`<button class="tile-answer" data-act="answer" data-value="${value}" ${state.correct||state.wrong===value?'disabled':''}>${index===6?shape(value):value}</button>`).join('')}</div>`;
@@ -162,7 +197,25 @@ function award(){
  return `<section class="center"><span class="trophy">${star}</span><h1>רָמָה ${rank(index)} נִפְתְּחָה!</h1><p>${current().name} · עֶשֶׂר מְשִׂימוֹת חֲדָשׁוֹת</p><button class="gold" data-act="start" data-value="${index}">לָרָמָה הַבָּאָה</button>${next!==index?`<p><button data-act="start" data-value="${next}">${titles[next]}</button></p>`:''}</section>`;
 }
 function parent(){
- return `<section class="center"><h1>הַהִתְקַדְּמוּת שֶׁל דִּין</h1><p>מדליות · ${profile.medals.length} מתוך ${worlds.length}</p><p>הצלחות עצמאיות · ${profile.alone}</p><p>הצלחות אחרי רמז או תיקון · ${profile.withHelp}</p><p>רמזים שנפתחו · ${profile.hints}</p>${test?'':'<button data-act="narrate">קריינות · ElevenLabs</button> '}<button data-act="map">לַמַּפָּה</button></section>`;
+ ensureReport()
+ const worldsHtml=worlds.map((w,i)=>{
+  const s=profile.report.worlds[i]||{alone:0,withHelp:0,hints:0,misses:0}
+  return `<article class="reportCard"><b>${w.name}</b><span>לבד ${s.alone} · עם עזרה ${s.withHelp}</span><span>רמזים ${s.hints} · טעויות ${s.misses}</span></article>`
+ }).join('')
+ const skills=Object.entries(profile.report.skills)
+ const skillsHtml=skills.length?skills.map(([name,s])=>`<article class="reportCard"><b>${name}</b><span>לבד ${s.alone} · עם עזרה ${s.withHelp}</span><span>רמזים ${s.hints} · טעויות ${s.misses}</span></article>`).join(''):'<p>עדיין אין פירוט מיומנויות. אחרי כמה משימות יופיע כאן סיכום.</p>'
+ const recent=profile.report.recent
+ const recentHtml=recent.length?recent.map(r=>`<li>${worlds[r.world]?.name||''} · ${r.skill}${r.detail?' · '+r.detail:''}</li>`).join(''):'<li>אין טעויות אחרונות.</li>'
+ let focus=null,most=-1
+ for(const [name,s] of skills){const score=(s.misses||0)+(s.hints||0)+(s.withHelp||0);if(score>most){most=score;focus=name}}
+ if(!focus){
+  let worst=0,worstScore=-1
+  profile.report.worlds.forEach((s,i)=>{const score=(s.misses||0)+(s.hints||0);if(score>worstScore){worstScore=score;worst=i}})
+  focus=worlds[worst].name
+ }
+ const advice=most>0?`היום כדאי לתרגל יחד: ${focus}. שבו ליד דין, תנו לו לנסות לבד, ואם צריך השמיעו שוב את ההוראה.`:`היום כדאי לפתוח את ${typeof upcoming==='function'?worlds[upcoming()].name:focus} ולשחק סיבוב קצר של עשר משימות.`
+ const familyStatus=window.deanFamily?.status||'ההתקדמות נשמרת במכשיר הזה'
+ return `<section class="center report"><h1>הַהִתְקַדְּמוּת שֶׁל דִּין</h1><p>מדליות · ${profile.medals.length} מתוך ${worlds.length}</p><p>הצלחות עצמאיות · ${profile.alone}</p><p>הצלחות אחרי רמז או תיקון · ${profile.withHelp}</p><p>רמזים שנפתחו · ${profile.hints}</p><h2>לפי עולם</h2><div class="reportGrid">${worldsHtml}</div><h2>לפי מיומנות</h2><div class="reportGrid">${skillsHtml}</div><h2>טעויות אחרונות</h2><ul class="reportList">${recentHtml}</ul><h2>המלצה להיום</h2><p>${advice}</p><h2>סנכרון בין מכשירים</h2><p id="familyStatus">${familyStatus}</p><p class="familyActions"><button data-act="family-start">יצירת קישור משפחתי</button><button data-act="family-copy">העתקת קישור</button><button data-act="family-backup">העתקת גיבוי למכשיר אחר</button></p>${test?'':'<button data-act="narrate">קריינות · מזל</button> '}<button data-act="map">לַמַּפָּה</button></section>`;
 }
 function render(){
  app.innerHTML=`<header><strong>דִּין וְהַחַיּוֹת · ${star} ${worlds.reduce((n,_,i)=>n+rank(i)-1,0)}</strong><div class="head-buttons"><button class="heads" data-act="mute" aria-label="${muted?'הפעל קול':'השתק קול'}">${muted?'×':speaker}</button><button class="heads" data-act="${page==='map'?'parent':'map'}">${page==='map'?'לַהוֹרִים':'לַמַּפָּה'}</button></div></header><main>${page==='map'?map():page==='play'?playScreen():page==='award'?award():parent()}</main>`;
@@ -186,13 +239,13 @@ function sendPiece(from,slot){
 function hint(){
  if(state.kind==="game")return gameHint();
  if(state.correct)return;
- state.help=true;profile.hints++;save();
+ state.help=true;noteHint();
  if(state.kind==='fraction')state.note=state.answer===3?'סמן שלוש חתיכות מתוך ארבע.':state.answer===2?'סמן שתי חתיכות מתוך ארבע.':state.total===2?'חצי הוא חלק אחד מתוך שני חלקים שווים.':state.target===1?'רבע הוא חלק אחד מתוך ארבעה חלקים שווים.':'סמן שתי חתיכות מתוך ארבע.';
  else if(state.kind==='story')state.note='ספור את שתי הקבוצות יחד.';
  else if(state.kind==='number')state.note='סְפֹר בקול. אפשר להיעזר באצבעות.';
  else if(state.kind==='recognize')state.note='חפש את הצורה או האות ששמעת. אפשר לשמוע שוב.';
  else state.note=state.ready?'סְפֹר אֶת הַפְּרִיטִים בַּשּׁוּרָה, אֶחָד אֶחָד.':'לְחַץ עַל אֶחָד בְּכָל פַּעַם.';
- const raw=['count','quiz','move'].includes(state.kind)?'בּוֹא נִסְפֹּר יַחַד!':state.note;state.note=guide();render();say(state.note,state.kind==='number'||state.kind==='recognize'?command():raw);
+ const raw=['count','quiz','move'].includes(state.kind)?'בּוֹא נִסְפֹּר יַחַד!':state.note;state.note=guide();render();if(index===7&&state.kind==='recognize'&&typeof playLetterSound==='function')playLetterSound(state.answer);else say(state.note,state.kind==='number'||state.kind==='recognize'?command():raw);
  if(state.ready)animate(app.querySelector('.objects'),[{opacity:.5},{opacity:1}],330);
 }
 function finishAnswer(){
@@ -207,6 +260,7 @@ function finishAnswer(){
  state.note=['יֵשׁ!','כָּל הַכָּבוֹד!','אֵיזֶה יוֹפִי!','הִצְלַחְתָּ!'][(turn+index)%4];
  hush();cheer();
  if(state.help)profile.withHelp++;else profile.alone++;
+ noteWin(state.help);
  save();render();
  animate(app.querySelector('.avatar'),[{translate:'0 0'},{translate:'0 -9px'},{translate:'0 0'}],310);
 }
@@ -219,6 +273,9 @@ app.addEventListener('click',event=>{
  case 'map':hush();if(player){player.onended=null;player.pause();}page='map';render();break;
  case 'narrate':voicePanel();break;
  case 'parent':page='parent';render();break;
+ case 'family-start':window.deanFamily?.start?.().then(()=>render());break;
+ case 'family-copy':window.deanFamily?.copy?.();break;
+ case 'family-backup':window.deanFamily?.backup?.();break;
  case 'mute':muted=!muted;if(muted){hush();audioCtx?.suspend().catch(()=>{})}else prime();if(muted&&player){player.onended=null;player.pause();}render();break;
  case 'speak':speak(command(),true);break;
  case 'start':if(available(i)&&worlds[i]){begin(i);speak(command());}break;
@@ -231,7 +288,7 @@ app.addEventListener('click',event=>{
   state.items.add(i);const n=state.items.size;
   state.ready=n===(state.target||state.total);state.note='';render();
   if(state.kind==='move')sendPiece(from,app.querySelector(`[data-slot="${n-1}"]`));
-  if(state.kind==='count'&&state.ready&&clips[hebrew[n]]&&!muted&&typeof Audio!=='undefined'){speak(hebrew[n]);player.onended=()=>speak(command())}else speak(state.ready?command():hebrew[n]);break;
+  if(state.kind==='count'&&state.ready&&(typeof hasClip==='function'?hasClip(hebrew[n]):clips[hebrew[n]])&&!muted&&typeof Audio!=='undefined'){speak(hebrew[n]);player.onended=()=>speak(command())}else speak(state.ready?command():hebrew[n]);break;
  }
  case 'hint':hint();break;
  case 'slice':
@@ -240,12 +297,12 @@ app.addEventListener('click',event=>{
   state.note='';render();break;
  case 'check-fraction':
   if(state.kind!=='fraction'||state.correct)break;
-  if(state.items.size!==state.answer){state.help=true;state.note=guide();render();say(state.note,command());break;}
+  if(state.items.size!==state.answer){state.help=true;noteMiss('שברים');state.note=guide();render();say(state.note,command());break;}
   finishAnswer();break;
  case 'answer':
   if(!state.ready||state.correct)break;
   const picked=state.kind==='recognize'?b.dataset.value:i;
-  if(picked!==state.answer){state.wrong=picked;state.help=true;state.note=guide();render();say(state.note,state.kind==='recognize'?command():'בּוֹא נִסְפֹּר יַחַד!');break;}
+  if(picked!==state.answer){state.wrong=picked;state.help=true;noteMiss(state.kind==='recognize'?String(state.answer):skillLabel());state.note=guide();render();if(index===7&&state.kind==='recognize'&&typeof playLetterSound==='function')playLetterSound(state.answer);else say(state.note,state.kind==='recognize'?command():'בּוֹא נִסְפֹּר יַחַד!');break;}
   finishAnswer();break;
  case 'continue':
   if(!state.correct)break;
@@ -255,4 +312,4 @@ app.addEventListener('click',event=>{
  }
 });
 render();
-</script><script src="voicepack.js"></script></body></html>
+</script><script src="family.js"></script><script src="voicepack.js"></script></body></html>

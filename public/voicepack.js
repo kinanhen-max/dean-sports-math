@@ -28,6 +28,18 @@ const lines=new Map([
 ])
 ;['ארבעה','חמישה','שישה','שבעה','שמונה','תשעה'].forEach((n,i)=>lines.set('הַבְקַע בְּדִיּוּק '+(i+4)+' שְׁעָרִים.','בוא נבקיע בדיוק '+n+' שערים. באיזו בעיטה נתחיל?'))
 const baseClips={...clips},activeURLs=[],packKey='dean.voice.choice'
+function applyMazal(){
+ if(typeof mazalLines!=='object')return
+ for(const [line,file] of Object.entries(mazalLines)){
+  if(!clips[line]||String(clips[line]).startsWith('voice/mazal/'))clips[line]=file
+  baseClips[line]=file
+ }
+ if(typeof rememberMazal==='function'){
+  rememberMazal('תֵּן לְכָל חָבֵר בְּתוֹרוֹ.', mazalLines['תֵּן אֶחָד לְכָל חָבֵר, וְאָז הַתְחֵל סִבּוּב חָדָשׁ.'])
+  rememberMazal('סמן שלוש חתיכות מתוך ארבע.', 'voice/mazal/dean_h08.mp3')
+ }
+}
+applyMazal()
 let database,activeVoice=null,activation=0
 async function db(){
  if(database)return database
@@ -61,7 +73,9 @@ async function activate(voice){
  for(const label of lines.keys()){
  if(fresh[label]){clips[label]=URL.createObjectURL(fresh[label]);activeURLs.push(clips[label])}
  else if(baseClips[label])clips[label]=baseClips[label]
+ else if(mazalLines[label])clips[label]=mazalLines[label]
  else delete clips[label]
+ applyMazal()
  }
 }
 async function localVoices(){
@@ -78,51 +92,16 @@ async function localVoices(){
   return {id,ready,name:localStorage.getItem('dean.voice.name.'+id)||'קול שמור · '+id.slice(-5)}
  }).sort((a,b)=>Number(b.id===activeVoice)-Number(a.id===activeVoice)||b.ready.length-a.ready.length)
 }
-let syncStatus='בודק אם יש קול שמור בחשבון…',syncJob
+let syncStatus='הקול של סבתא מזל מוכן בכל המכשירים, בלי התחברות.',syncJob
 function showSync(msg){
  syncStatus=msg
  const el=document.getElementById('syncInfo')
  if(el)el.textContent=msg
 }
-async function synchronize(push=false){
- if(syncJob)return syncJob
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000)
- const request=opts=>fetch('/api/voice',{cache:'no-store',redirect:'error',signal:ctrl.signal,...opts})
- syncJob=(async()=>{
- const v=activeVoice
- if(!push&&localStorage.getItem('dean.original'))return showSync('במכשיר הזה נבחר הקול המקורי.')
- showSync('מסנכרן הקלטות עם החשבון…')
- const tag=v&&localStorage.getItem('dean.tag.'+v)
- let r=push&&v?null:await request({headers:tag?{'If-None-Match':tag}:{}})
- if(r?.status===401)return showSync('כדי לסנכרן יש להיכנס למשחק באותו חשבון ChatGPT.')
- if(r?.status===204||!r){
-  if(!v)return showSync('אין עדיין קול בחשבון. פתחו את המשחק פעם אחת בדפדפן שבו הוכנו ההקלטות.')
-  const parts=await Promise.all([...lines.values()].map(t=>cache(clipID(v,t))))
-  const lengths=new DataView(new ArrayBuffer(parts.length*4))
-  parts.forEach((b,i)=>lengths.setUint32(4*i,b.size))
-  r=await request({method:'PUT',headers:{'X-Dean-Pack':'3',...push?{}:{'If-None-Match':'*'}},body:new Blob([lengths,...parts])})
-  if(r.status===412)r=await request({})
- }
- if(r.status===200){
-  const buf=await r.arrayBuffer(),view=new DataView(buf)
-  const name='sync-'+r.headers.get('ETag')?.replace(/[^a-z0-9]/gi,'')
-  let offset=4*lines.size,i=0
-  for(const t of lines.values()){
-   const size=view.getUint32(i++*4)
-   if(!size||offset+size>buf.byteLength)throw Error()
-   await cache(clipID(name,t),new Blob([buf.slice(offset,offset+size)],{type:'audio/mpeg'}))
-   offset+=size
-  }
-  if(activeVoice!==v||localStorage.getItem('dean.original'))return
-  localStorage.setItem('dean.voice.name.'+name,'הקול של דין מהחשבון')
-  await activate(name)
-  localStorage.setItem(packKey,name)
-  if(page==='play')render()
- }else if(![201,304].includes(r.status))throw Error()
- if(activeVoice&&r.headers.get('ETag'))localStorage.setItem('dean.tag.'+activeVoice,r.headers.get('ETag'))
- showSync('✓ הקול מסונכרן לחשבון · '+lines.size+' הקלטות')
- })().catch(()=>showSync('הסנכרון לא הושלם. ההקלטות המקומיות נשארו. אפשר לנסות שוב.')).finally(()=>{clearTimeout(timer);syncJob=null})
- return syncJob
+async function synchronize(){
+ applyMazal()
+ showSync(syncStatus)
+ return [Object.keys(mazalLines||{}).length,syncStatus]
 }
 let startup=Promise.resolve()
 async function voicePanel(){
@@ -131,10 +110,10 @@ async function voicePanel(){
  box.id='narration'
  box.innerHTML=`<h2>קריינות בעברית · ElevenLabs</h2>
  <p id="syncInfo" aria-live="polite">${syncStatus}</p>
- <button id="syncNow">סנכרון חוזר</button>
+ <p>המשחק משמיע את 31 ההוראות, 10 הרמזים וצלילי האותיות מהקבצים השמורים. אין צורך בחשבון ChatGPT.</p>
  <div id="savedVoices" aria-live="polite">בודק הקלטות בדפדפן הזה…</div>
- <details id="connect"><summary>בחירת קול אחר או השלמת הקלטות</summary>
- <p>ההקלטות המקוריות נשארות. הקול החדש מיועד למשחקים ולרמזים החסרים בכל המכשירים בחשבון.</p>
+ <details id="connect"><summary>קול מקומי נוסף, לא חובה</summary>
+ <p>ההקלטות של מזל נשארות ברירת המחדל. קול נוסף נשמר רק בדפדפן הזה.</p>
  <p><a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener noreferrer">יצירת מפתח מוגבל</a> עם הרשאות Voices Read ו־Text to Speech בלבד. המפתח נשלח ישירות ל־ElevenLabs ואינו נשמר במשחק.</p>
  <label>מפתח זמני <input dir="ltr" type="password" autocomplete="off" spellcheck="false"></label>
  <button id="voices">הצגת הקולות שלי</button>
@@ -190,7 +169,7 @@ async function voicePanel(){
    }
    if(!on){
     const btn=document.createElement('button')
-    btn.textContent=complete?'הפעלה וסנכרון לכל המכשירים ללא עלות':'השלמת '+(total-ready.length)+' הקלטות חסרות'
+    btn.textContent=complete?'הפעלה במכשיר הזה':'השלמת '+(total-ready.length)+' הקלטות חסרות'
     btn.onclick=async()=>{
      if(working)return
      if(complete){
@@ -211,8 +190,8 @@ async function voicePanel(){
   await startup;await activate(id);localStorage.removeItem('dean.original')
   localStorage.setItem(packKey,id)
   key.value='';clear();connect.open=false;prefer=null
-  await synchronize(true);await refresh()
-  out.textContent='הקול פעיל. אפשר לחזור למשחק. המפתח הזמני נמחק.'
+  await refresh()
+  out.textContent='הקול פעיל במכשיר הזה. אפשר לחזור למשחק. המפתח הזמני נמחק.'
   box.scrollTop=0
  }
  refresh().catch(()=>{library.textContent='לא ניתן לקרוא את האחסון בדפדפן. נסו חלון רגיל באותו מכשיר לפני הפקה נוספת.'})
@@ -241,8 +220,7 @@ async function voicePanel(){
  }finally{controls.forEach(el=>el.disabled=false);working=false}
  }
  }
- bind('syncNow',async()=>{await startup;localStorage.removeItem('dean.original');await synchronize();await refresh()})
- bind('original',async()=>{await startup;localStorage.setItem('dean.original','1');localStorage.removeItem(packKey);await activate(null);box.close()})
+ bind('original',async()=>{await startup;localStorage.setItem('dean.original','1');localStorage.removeItem(packKey);await activate(null);applyMazal();box.close()})
  bind('voices',async()=>{
  reset();out.textContent='טוען קולות…'
  const voices=[]
@@ -284,7 +262,7 @@ async function voicePanel(){
  let chars=0,n=0
  for(const t of texts)if(!await cache(clipID(select.value,t))){chars+=t.length;n++}
  out.textContent=n?'נותרו '+n+' הקלטות, '+chars+' תווים. ההפקה צורכת קרדיטים לפי התוכנית.':'כל ההקלטות מוכנות במכשיר.'
- get('#prepare').textContent=n?'הפקת '+n+' הקלטות חסרות והפעלה':'הפעלה וסנכרון לכל המכשירים ללא עלות'
+ get('#prepare').textContent=n?'הפקת '+n+' הקלטות חסרות והפעלה':'הפעלה במכשיר הזה'
  get('#prepare').hidden=false
  audio.play().catch(()=>{})
  }
@@ -298,8 +276,8 @@ async function voicePanel(){
  if(!controller.signal.aborted)await enable(select.value)
  })
 }
+applyMazal()
 if(!test){
- try{const selected=localStorage.getItem(packKey);if(selected)startup=activate(selected).catch(()=>{})}catch{}
- startup=startup.then(()=>synchronize())
+ try{const selected=localStorage.getItem(packKey);if(selected&&!localStorage.getItem('dean.original'))startup=activate(selected).catch(()=>{})}catch{}
  if(new URLSearchParams(location.search).get('parents')==='voice')voicePanel()
 }

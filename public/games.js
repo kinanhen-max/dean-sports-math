@@ -89,13 +89,13 @@ function gameTap(i){
  if(s.correct||s.busy)return
  if(index===7)return playLetter(i)
  s.note='';s.peek=false
- function retry(msg){s.help=true;s.note=msg||s.tip;render();say(s.note);return}
+ function retry(msg){s.help=true;s.note=msg||s.tip;if(typeof noteMiss==='function')noteMiss(s.tip||'משחק');render();say(s.note);return}
  let win=false
  if(index===6){
  if(s.matched.has(i)||s.open===i)return
  if(s.open==null){s.open=i;render();return}
  if(s.pool[i]!==s.pool[s.open]){
- s.busy=true;s.miss=i;s.help=true;s.note=s.tip;render();say(s.tip)
+ s.busy=true;s.miss=i;s.help=true;s.note=s.tip;if(typeof noteMiss==='function')noteMiss(s.tip);render();say(s.tip)
  setTimeout(()=>{s.busy=false;s.open=null;s.miss=null;if(state===s&&page==='play')render()},900);return
  }
  s.matched.add(i);s.matched.add(s.open);s.open=null;win=s.matched.size===s.pool.length
@@ -119,13 +119,13 @@ function gameTap(i){
  if(el)animate(el,[{transform:'scale(.85)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],300)
 }
 function gameHint(){
- const s=state;s.help=true;profile.hints++;save();s.note=s.tip
+ const s=state;s.help=true;if(typeof noteHint==='function')noteHint();else{profile.hints++;save()}s.note=s.tip
  if(s.busy)return
  if(index===6){
  s.peek=true;s.busy=true
  setTimeout(()=>{s.peek=false;s.busy=false;if(state===s&&page==='play')render()},1700)
  }
- render();say(s.tip)
+ render();if(index===7&&typeof playLetterSound==='function')playLetterSound(s.seq[s.moves.length]);else say(s.tip)
 }
 let audioCtx,lastFx=-1
 function prime(){
@@ -162,8 +162,9 @@ function hush(){
 function say(line,fallback){
  if(muted)return
  hush()
- if(clips[line])return recorded(line)
- if(fallback&&clips[fallback]&&!fallback.includes('סְפֹר')&&!fallback.startsWith('ספור'))recorded(fallback)
+ const has=typeof hasClip==='function'?hasClip:t=>!!clips[t]
+ if(has(line))return recorded(line)
+ if(fallback&&has(fallback)&&!fallback.includes('סְפֹר')&&!fallback.startsWith('ספור'))recorded(fallback)
 }
 function speak(text,explicit=false){
  if(state?.correct||muted)return

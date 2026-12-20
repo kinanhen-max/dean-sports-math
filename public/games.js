@@ -21,8 +21,12 @@ function mini(){
  break}
  case 1:{
  const unit=[[0,1],[0,0,1],[0,1,2],[0,1,1],[0,1,2,1]][m%5].map(x=>(x+lap)%5)
- s.prefix=unit.concat(unit);s.seq=unit.slice();s.pool=mix([...new Set(unit)])
- s.title='אֵיךְ מַמְשִׁיכִים אֶת שׁוּרַת הַגַּלְשָׁנִים?'
+ const offset=0
+ s.unitLen=unit.length
+ s.prefix=unit.concat(unit).slice(offset)
+ s.seq=unit.slice()
+ s.pool=[...new Set(unit)].sort((a,b)=>a-b)
+ s.title='מַתְחִילִים מִצַּד יָמִין, וּמְחַפְּשִׂים אֶת הַקְּבוּצָה שֶׁחוֹזֶרֶת.'
  s.tip='חַפֵּשׂ קְבוּצָה שֶׁחוֹזֶרֶת עַל עַצְמָה.'
  break}
  case 2:{
@@ -75,7 +79,7 @@ function gameStage(){
  const art=x=>index===1?'<span class="board" style="background:'+colors[x]+'">'+shape(forms[x])+'</span>':index===4?moves[x]:x
  switch(index){
  case 0:return lesson(s,done)+'<div class="track"><div style="left:'+done/s.seq.length*90+'%">'+token()+'</div></div>'+row(s.pool.map((v,i)=>btn(i,v,s.moves.includes(i))).join(''))
- case 1:return row(s.prefix.map((x,j)=>s.help&&j===s.prefix.length-s.seq.length+done?'<b class="cue">'+art(x)+'</b>':art(x)).join(''),'waves')+row(s.seq.map((v,i)=>spot(i<done?art(v):'?',i===done?'now':'')).join(''))+row(s.pool.map((v,i)=>btn(i,art(v))).join(''))
+ case 1:return surfPatternStage(s,done,art)
  case 2:return lesson(s,done)+'<div class="net">'+stack(s.total,s.target)+'</div>'+row(s.pool.map((v,i)=>btn(i,'+'+v)).join(''),'kick')
  case 3:{let n=Math.max(s.total,s.target);return lesson(s,done)+stack(s.target,n)+stack(s.total,n)+row(btn(0,'−1',s.total<=0)+btn(1,'+1',s.total>=Math.max(9,s.target+4)),'kick')}
  case 7:return wordStage(s)
@@ -108,8 +112,18 @@ function gameTap(i){
  if(s.bowls[i]>Math.min(...s.bowls))return retry('לְמִי יֵשׁ פָּחוֹת?')
  s.bowls[i]++;s.moves.push(i);win=s.bowls.every(x=>x===s.target)
  }else{
- if(s.seq[s.moves.length]!==s.pool[i])return retry()
- s.moves.push(i);win=s.moves.length===s.seq.length
+ if(s.seq[s.moves.length]!==s.pool[i]){
+  if(index===1){
+   const unitLen=s.unitLen||s.seq.length
+   s.teach=s.moves.length%unitLen
+   s.busy=true
+   retry()
+   setTimeout(()=>{s.busy=false;s.teach=null;if(state===s&&page==='play')render()},1100)
+   return
+  }
+  return retry()
+ }
+ s.moves.push(i);s.teach=null;win=s.moves.length===s.seq.length
  }
  if(win){finishAnswer();return}
  render()
@@ -203,9 +217,17 @@ function advance(s){
   s.pool=mix(s.seq);s.jump=jump
  }else if(index===1){
   const unit=[[0,1,0],[0,1,2],[0,1,1,2],[0,0,1,2],[0,1,2,1]][seed%5].map(x=>(x+seed)%5)
-  const offset=seed%unit.length
+  const offset=0
+  s.unitLen=unit.length
   s.prefix=unit.concat(unit).slice(offset)
-  s.seq=unit.slice();s.pool=mix([...new Set([...unit,(seed+3)%5])])
+  s.seq=unit.slice()
+  const pool=[...new Set(unit)]
+  if(s.lap>=2){
+   const decoy=(seed+3)%5
+   if(!pool.includes(decoy))pool.push(decoy)
+  }
+  s.pool=pool.sort((a,b)=>a-b)
+  s.title='מַתְחִילִים מִצַּד יָמִין, וּמְחַפְּשִׂים אֶת הַקְּבוּצָה שֶׁחוֹזֶרֶת.'
  }else if(index===2){
   s.target=6+seed%4;s.total=seed%3
   s.pool=mix([1,2+(seed%2),Math.min(6,4+level-1)])

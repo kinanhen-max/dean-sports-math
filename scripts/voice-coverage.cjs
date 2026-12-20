@@ -72,12 +72,32 @@ if(silent.length)throw Error('silent lines:\\n'+silent.join('\\n'))
 console.log('spoken lines heard', heard.size)
 `,{console,window:{},location:{search:'?test'},URLSearchParams,document:{querySelector:()=>({addEventListener:(ev,c)=>global.cb=c,querySelector:()=>null})},matchMedia:()=>({matches:true}),silent,heard,get cb(){return global.cb}},{timeout:20000})
 
+const stale=fs.readdirSync('public/voice').filter(f=>f.endsWith('.mp3'))
+if(stale.length)throw Error('old hash mp3 files remain: '+stale.join(', '))
+const hashRefs=[...refs].filter(r=>/^voice\/[0-9a-f]+\.mp3$/.test(r))
+if(hashRefs.length)throw Error('hash voice refs remain: '+hashRefs.join(', '))
+const badRefs=[...refs].filter(r=>!r.startsWith('voice/mazal/'))
+if(badRefs.length)throw Error('non-mazal voice refs: '+badRefs.join(', '))
 const manifest=JSON.parse(fs.readFileSync('public/voice/mazal/manifest.json','utf8'))
 for(const clip of manifest.clips){
  const file='public/voice/mazal/'+path.basename(clip.file)
  if(!fs.existsSync(file))throw Error('manifest file missing '+file)
 }
+const v2=JSON.parse(fs.readFileSync('public/voice/mazal/v2-manifest.json','utf8'))
+const htmlClips=JSON.parse(html.match(/const clips = (\{.*?\});/)[1])
+const mapSrc=fs.readFileSync('public/mazal-map.js','utf8')
+const mazalLines=JSON.parse(mapSrc.match(/const mazalLines=(\{.*?\});/)[1])
+for(const [line,file] of Object.entries(v2.clips)){
+ if(htmlClips[line]!==file)throw Error('clips missing v2 key '+line)
+ if(mazalLines[line]!==file)throw Error('mazal-map missing v2 key '+line)
+ if(!fs.existsSync('public/'+file))throw Error('missing '+file)
+}
+const guide='מַתְחִילִים מִצַּד יָמִין, וּמְחַפְּשִׂים אֶת הַקְּבוּצָה שֶׁחוֹזֶרֶת.'
+if(htmlClips[guide]!=='voice/mazal/dean_i32.mp3'||mazalLines[guide]!=='voice/mazal/dean_i32.mp3')throw Error('dean_i32 not wired')
+for(const [line,file] of Object.entries({...htmlClips,...mazalLines})){
+ if(!String(file).startsWith('voice/mazal/')||!fs.existsSync('public/'+file))throw Error('bad clip '+line+' -> '+file)
+}
 const mazalCount=fs.readdirSync('public/voice/mazal').filter(f=>f.endsWith('.mp3')).length
-if(mazalCount!==63)throw Error('expected 63 mazal clips, got '+mazalCount)
+if(mazalCount!==177)throw Error('expected 177 mazal clips, got '+mazalCount)
 if(refs.has('voice/097a7b8809c0ad.mp3')||refs.has('voice/09afd97955a8e1.mp3'))throw Error('stale missing mp3 refs remain')
 console.log('OK 0 silent lines, 0 missing MP3 files, refs', refs.size, 'disk', disk.size)

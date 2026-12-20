@@ -74,6 +74,19 @@ if(t.includes('−'))return 'תִּסְפּוֹר רַק אֶת מָה שֶׁנ�
 if(t.includes('+')||t.includes('⚪'))return 'הַמְשֵׁךְ לִסְפֹּר מֵהַקְּבוּצָה הָרִאשׁוֹנָה.'
 return index===4?'קְפֹץ בִּשְׁתַּיִם.':'תִּסְפּוֹר בְּקוֹל לְפִי הַסֵּדֶר.'
 }
+function surfPatternStage(s,done,art){
+const unitLen=s.unitLen||s.seq.length
+const teach=s.teach
+const groups=[0,1].map(g=>{
+ const cells=s.prefix.slice(g*unitLen,(g+1)*unitLen).map((x,j)=>{
+  const idx=g*unitLen+j
+  const pulse=teach!=null&&(idx===teach||idx===teach+unitLen)
+  return '<span class="surfCell'+(pulse?' teach':'')+(s.help&&idx===unitLen+done?' cue':'')+'">'+(idx===0?'<em class="startBadge">1</em>':'')+art(x)+'</span>'
+ }).join('')
+ return '<div class="surfGroup" aria-label="קבוצה '+(g+1)+'"><small>קְבוּצָה '+(g+1)+'</small>'+cells+'</div>'
+}).join('')
+return '<div class="surfBoard"><div class="surfExample" dir="rtl"><span class="surfArrow" aria-hidden="true">←</span>'+groups+'</div><div class="surfDivider" dir="rtl"><span>עַכְשָׁיו אַתָּה מַמְשִׁיךְ</span></div><div class="row surfAnswer" dir="rtl">'+s.seq.map((v,i)=>'<span class="spot '+(i===done?'now':'')+'">'+(i<done?art(v):'?')+'</span>').join('')+'</div><div class="row surfPicks" dir="rtl">'+s.pool.map((v,i)=>'<button class="gameBtn" data-act="game" data-value="'+i+'" '+(s.correct?'disabled':'')+'>'+art(v)+'</button>').join('')+'</div></div>'
+}
 function shape(v){
 const forms={'▲':'50,8 94,88 6,88','▰':'5,24 95,24 95,76 5,76','◆':'50,6 78,50 50,94 22,50','⬠':'50,5 95,39 77,92 23,92 5,39','⬡':'27,10 73,10 96,50 73,90 27,90 4,50','tilted-square':'50,4 96,50 50,96 4,50'}
 return '<svg viewBox="0 0 100 100" fill="currentColor">'+(v==='●'?'<circle cx="50" cy="50" r="42"/>':forms[v]?'<polygon points="'+forms[v]+'"/>':'<rect x="12" y="12" width="76" height="76"/>')+'</svg>'

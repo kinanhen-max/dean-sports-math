@@ -31,7 +31,7 @@ const baseClips={...clips},activeURLs=[],packKey='dean.voice.choice'
 function applyMazal(){
  if(typeof mazalLines!=='object')return
  for(const [line,file] of Object.entries(mazalLines)){
-  if(!clips[line]||String(clips[line]).startsWith('voice/mazal/'))clips[line]=file
+  clips[line]=file
   baseClips[line]=file
  }
  if(typeof rememberMazal==='function'){
@@ -59,24 +59,15 @@ async function cache(id,blob){
  })
 }
 const clipID=(voice,text)=>'he-v3|'+voice+'|'+text
-async function activate(voice){
- const job=++activation,fresh={}
- if(voice)for(const [label,text] of lines){
- const file=await cache(clipID(voice,text))
- if(!file)throw Error('disk')
- fresh[label]=file
- }
+async function activate(){
+ // Mazal is the only game voice. Local device clips can never override it.
+ const job=++activation
  if(job!==activation)return
- activeVoice=voice
+ activeVoice=null
  for(const url of activeURLs)URL.revokeObjectURL(url)
  activeURLs.length=0
- for(const label of lines.keys()){
- if(fresh[label]){clips[label]=URL.createObjectURL(fresh[label]);activeURLs.push(clips[label])}
- else if(baseClips[label])clips[label]=baseClips[label]
- else if(mazalLines[label])clips[label]=mazalLines[label]
- else delete clips[label]
+ try{localStorage.removeItem(packKey);localStorage.removeItem('dean.original')}catch{}
  applyMazal()
- }
 }
 async function localVoices(){
  const d=await db()
@@ -85,8 +76,6 @@ async function localVoices(){
   r.onsuccess=()=>resolve(new Set(r.result));r.onerror=()=>reject(Error('disk'))
  })
  const ids=new Set([...keys].filter(k=>typeof k==='string'&&k.startsWith('he-v3|')).map(k=>k.split('|')[1]))
- const saved=localStorage.getItem(packKey)
- if(saved)ids.add(saved)
  return [...ids].map(id=>{
   const ready=[...lines.values()].filter(t=>keys.has(clipID(id,t)))
   return {id,ready,name:localStorage.getItem('dean.voice.name.'+id)||'קול שמור · '+id.slice(-5)}
@@ -110,10 +99,10 @@ async function voicePanel(){
  box.id='narration'
  box.innerHTML=`<h2>קריינות בעברית · ElevenLabs</h2>
  <p id="syncInfo" aria-live="polite">${syncStatus}</p>
- <p>המשחק משמיע את 31 ההוראות, 10 הרמזים וצלילי האותיות מהקבצים השמורים. אין צורך בחשבון ChatGPT.</p>
+ <p>המשחק תמיד משמיע את הקול של סבתא מזל מהקבצים השמורים. אין צורך בחשבון ChatGPT, ואי אפשר להחליף את הקול בהקלטות מקומיות.</p>
  <div id="savedVoices" aria-live="polite">בודק הקלטות בדפדפן הזה…</div>
- <details id="connect"><summary>קול מקומי נוסף, לא חובה</summary>
- <p>ההקלטות של מזל נשארות ברירת המחדל. קול נוסף נשמר רק בדפדפן הזה.</p>
+ <details id="connect"><summary>הפקת הקלטות נוספות, לא חובה</summary>
+ <p>ההקלטות של מזל נשארות הקול היחיד במשחק. קבצים מקומיים לא מחליפים אותו.</p>
  <p><a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" rel="noopener noreferrer">יצירת מפתח מוגבל</a> עם הרשאות Voices Read ו־Text to Speech בלבד. המפתח נשלח ישירות ל־ElevenLabs ואינו נשמר במשחק.</p>
  <label>מפתח זמני <input dir="ltr" type="password" autocomplete="off" spellcheck="false"></label>
  <button id="voices">הצגת הקולות שלי</button>
@@ -169,29 +158,19 @@ async function voicePanel(){
    }
    if(!on){
     const btn=document.createElement('button')
-    btn.textContent=complete?'הפעלה במכשיר הזה':'השלמת '+(total-ready.length)+' הקלטות חסרות'
-    btn.onclick=async()=>{
-     if(working)return
-     if(complete){
-      try{await enable(id)}catch{out.textContent='ההפעלה לא הושלמה. בדקו את האחסון בדפדפן.'}
-     }else{
-      prefer=id;reset();connect.open=true
-      out.textContent='הכניסו מפתח ובחרו בהצגת הקולות. הקול השמור ייבחר אם הוא זמין. רק קבצים חסרים יופקו בתשלום.'
-      key.focus()
-     }
-    }
+    btn.textContent='הקול של מזל תמיד פעיל'
+    btn.disabled=true
     card.append(btn)
    }
    library.append(card)
   }
   get('#original').hidden=!activeVoice
  }
- async function enable(id){
-  await startup;await activate(id);localStorage.removeItem('dean.original')
-  localStorage.setItem(packKey,id)
+ async function enable(){
+  await startup;await activate();
   key.value='';clear();connect.open=false;prefer=null
   await refresh()
-  out.textContent='הקול פעיל במכשיר הזה. אפשר לחזור למשחק. המפתח הזמני נמחק.'
+  out.textContent='הקול של סבתא מזל תמיד פעיל. אי אפשר להחליף אותו בהקלטות מקומיות.'
   box.scrollTop=0
  }
  refresh().catch(()=>{library.textContent='לא ניתן לקרוא את האחסון בדפדפן. נסו חלון רגיל באותו מכשיר לפני הפקה נוספת.'})
@@ -220,7 +199,7 @@ async function voicePanel(){
  }finally{controls.forEach(el=>el.disabled=false);working=false}
  }
  }
- bind('original',async()=>{await startup;localStorage.setItem('dean.original','1');localStorage.removeItem(packKey);await activate(null);applyMazal();box.close()})
+ bind('original',async()=>{await startup;await activate();box.close()})
  bind('voices',async()=>{
  reset();out.textContent='טוען קולות…'
  const voices=[]
@@ -273,11 +252,12 @@ async function voicePanel(){
  out.textContent='מכין הקלטה '+(i+1)+' מתוך '+texts.length
  await produce(t)
  }
- if(!controller.signal.aborted)await enable(select.value)
+ if(!controller.signal.aborted)await enable()
  })
 }
 applyMazal()
 if(!test){
- try{const selected=localStorage.getItem(packKey);if(selected&&!localStorage.getItem('dean.original'))startup=activate(selected).catch(()=>{})}catch{}
+ try{localStorage.removeItem(packKey);localStorage.removeItem('dean.original')}catch{}
+ startup=activate().catch(()=>{})
  if(new URLSearchParams(location.search).get('parents')==='voice')voicePanel()
 }

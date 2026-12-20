@@ -6,7 +6,7 @@ function mazalNorm(text){
 function rememberMazal(line,file){
  if(!line||!file)return
  mazalByNorm.set(mazalNorm(line),file)
- if(typeof clips==='object'&&clips&&!clips[line])clips[line]=file
+ if(typeof clips==='object'&&clips)clips[line]=file
 }
 if(typeof mazalLines==='object'){
  for(const [line,file] of Object.entries(mazalLines))rememberMazal(line,file)
@@ -41,6 +41,6 @@ function playLetterSound(letter){
 }
 if(typeof clips==='object'&&clips){
  for(const [line,file] of mazalByNorm){
-  if(!clips[line])clips[line]=file
+  clips[line]=file
  }
 }

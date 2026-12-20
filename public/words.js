@@ -9,7 +9,7 @@ const wordArt={
  'שמש':['שֶׁמֶשׁ','<circle cx="44" cy="42" r="35" stroke="#ffa520" fill="none" stroke-dasharray="6 12.32" stroke-width="12"/><circle cx="44" cy="42" r="26" fill="#ffcf24"/><path d="M34 46Q44 58 54 46M35 36V38M53 36V38" stroke="#8c4a11" fill="none" stroke-linecap="round" stroke-width="4"/>'],
  'גלשן':['גַּלְשָׁן','<g transform="rotate(34 44 42)"><path d="M44 1Q16 24 31 81H57Q72 24 44 1Z" fill="#fb535a"/><path d="M28 43L60 27M28 59L60 43" stroke="#ffe169" stroke-width="9"/></g>'],
  'שער':['שַׁעַר','<path d="M5 69H83M10 24H78V69H10Z" stroke="#294a73" stroke-width="6" fill="#fff"/><path d="M23 27V66M37 27V66M51 27V66M65 27V66M13 39H75M13 54H75" stroke="#75bce8" stroke-width="3"/>'],
- 'דוב':['דּוֹב','']
+ 'דוב':['דּוֹב','<ellipse cx="44" cy="50" rx="28" ry="24" fill="#c9843a"/><circle cx="22" cy="28" r="11" fill="#c9843a"/><circle cx="66" cy="28" r="11" fill="#c9843a"/><circle cx="22" cy="28" r="6" fill="#f0c48a"/><circle cx="66" cy="28" r="6" fill="#f0c48a"/><ellipse cx="44" cy="56" rx="14" ry="11" fill="#f0c48a"/><circle cx="34" cy="46" r="3.4" fill="#3a2412"/><circle cx="54" cy="46" r="3.4" fill="#3a2412"/><ellipse cx="44" cy="56" rx="5" ry="3.4" fill="#3a2412"/><path d="M38 62Q44 67 50 62" stroke="#3a2412" stroke-width="2.4" fill="none" stroke-linecap="round"/>']
 }
 function wordStage(s){
  const [label,drawing]=wordArt[s.word],pos=s.moves.length
@@ -30,7 +30,8 @@ function playLetter(i){
  const n=s.moves.length,from=app.querySelector('.letterTile[data-value="'+i+'"]')?.getBoundingClientRect()
  if(s.seq[n]!==s.pool[i]){
   s.help=true;s.note='חַפֵּשׂ אֶת הָאוֹת '+s.seq[n]+'.'
-  render();say(s.tip);return
+  if(typeof noteMiss==='function')noteMiss(s.seq[n]+' · '+(s.word||''))
+  render();if(typeof playLetterSound==='function')playLetterSound(s.seq[n]);else say(s.tip);return
  }
  s.moves.push(i);s.note=''
  if(s.moves.length===s.seq.length)finishAnswer()

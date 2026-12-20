@@ -1,4 +1,4 @@
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp',mp3:'audio/mpeg'}
+const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp',mp3:'audio/mpeg',json:'application/json; charset=utf-8',md:'text/markdown; charset=utf-8',svg:'image/svg+xml'}
 async function voice(req,env,url){
  const headers={'Cache-Control':'private, no-store','Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff'}
  const reply=(status,body=null)=>new Response(body,{status,headers})
